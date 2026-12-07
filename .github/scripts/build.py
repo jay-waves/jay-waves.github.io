@@ -19,7 +19,7 @@ def main():
 
 
 def build(args, parser):
-    for executable in ("ypst", "typst"):
+    for executable in ("cmrak",):
         if not shutil.which(executable):
             parser.error(f"{executable} is not on PATH; install it before building")
 
@@ -48,13 +48,15 @@ def build(args, parser):
         path.unlink()
 
     failed = []
-    sources = sorted((OUTPUT / "blogs").rglob("index.typ"))
+    sources = sorted((OUTPUT / "blogs").rglob("index.md"))
     for staged in sources:
         relative = staged.relative_to(OUTPUT)
         source = ROOT / relative
         print(f"Compiling {relative.as_posix()}", flush=True)
-        result = subprocess.run(["ypst", "compile", str(source), str(staged.parent),
-                                 "--root", str(ROOT), "--site-root", str(OUTPUT)], cwd=ROOT)
+        heading = next((line[2:].strip() for line in source.read_text(encoding="utf-8").splitlines()
+                        if line.startswith("# ")), source.parent.name)
+        result = subprocess.run(["cmrak", "compile", str(source), str(staged.parent / "index.html"),
+                                 "--root", str(ROOT), "--title", heading], cwd=ROOT)
         if result.returncode:
             failed.append(relative.as_posix())
 

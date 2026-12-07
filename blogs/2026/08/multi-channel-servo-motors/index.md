@@ -1,10 +1,4 @@
-#import "@local/ypst-template:0.1.0" as theme 
-
-#import theme: template, sidenote, theorem, sidenote
-
-#show: template
-
-= Communication Architecture and Real-Time Control for Multi-Channel Servo Motors
+# Communication Architecture and Real-Time Control for Multi-Channel Servo Motors
 
 This article describes how to control multiple motors in real time, focusing on software and network design trade-offs. It covers:
 
@@ -15,7 +9,7 @@ This article describes how to control multiple motors in real time, focusing on 
 
 This document is currently an incomplete, code-oriented summary of the implementation.
 
-== Minimal Control Interface
+## Minimal Control Interface
 The public control interface does not expose gateways, CAN buses, or protocol frames. Higher-level controllers submit targets only; the runtime maps logical devices to physical motors using the bindings established during initialization.
 
 The motor protocol exposes a minimal control surface to higher layers through three commands: position, velocity, and torque. Each uses `device_id_t` to identify a logical device; at runtime, the logical device is mapped to a specific channel, CAN port, and CAN ID.
@@ -45,7 +39,7 @@ struct torque_command {
 
 Here, `position_deg` is the position reference in degrees, `velocity_rpm` is the velocity reference in rpm, and `torque_nm` is the torque reference in N·m. Position and velocity commands carry limit parameters that constrain setpoints from the host before they reach the motor controller.
 
-=== State Sampling
+### State Sampling
 The feedback interface uses a cached-sample model. The state interface does not actively query devices; it returns the latest sample parsed and applied by the driver.
 
 ```cpp
@@ -72,40 +66,33 @@ public:
 };
 ```
 
-=== Typical Three-Loop Motor Control
+### Typical Three-Loop Motor Control
 We assume a layered design in which the motor MCU closes the control loops while the host generates trajectories and commands:
 
-+ Current loop: runs on the motor MCU and is usually the highest-frequency inner loop.
-+ Velocity loop: runs on the motor MCU and accepts a velocity target or the velocity component of a PVT command.
-+ Position loop: runs on the motor MCU and accepts a position target or the position component of a PVT command.
+1. Current loop: runs on the motor MCU and is usually the highest-frequency inner loop.
+1. Velocity loop: runs on the motor MCU and accepts a velocity target or the velocity component of a PVT command.
+1. Position loop: runs on the motor MCU and accepts a position target or the position component of a PVT command.
 
 The host does not implement the motor's three control loops directly. Instead, it periodically sends position, velocity, torque, or PVT references and receives feedback asynchronously. The current loop should not span UDP, CAN, operating-system scheduling, and a user-space control loop; the host should handle trajectory generation, constraint management, and outer-loop supervision.
 
 The host control period must therefore be significantly slower than the motor's inner loops. Feedback freshness is part of input validity for the control law and must be checked explicitly by the higher-level controller.
 
-=== Control Loop
+### Control Loop
 The recommended control hierarchy is:
 
-#figure(
-  align(center)[#table(
-    columns: 3,
-    align: (auto,auto,auto,),
-    table.header([Control Period], [Frequency], [Location],),
-    table.hline(),
-    [Motor control loops], [1 kHz or higher], [On motor MCU],
-    [PVT and single-joint control], [500 Hz], [Host controller],
-    [Target planning], [10 Hz], [High-level planner],
-  )]
-  , kind: table
-  )
+| Control Period | Frequency | Location |
+| --- | --- | --- |
+| Motor control loops | 1 kHz or higher | On motor MCU |
+| PVT and single-joint control | 500 Hz | Host controller |
+| Target planning | 10 Hz | High-level planner |
 
 On the host, the control loop should:
 
-+ Read only `sample_t` snapshots each cycle; do not run control calculations while holding a device lock.
-+ Use `fresh(now, max_age)` to check feedback validity strictly.
-+ If the loop falls behind, discard stale control commands instead of sending them late.
-+ Batch commands of the same type to benefit from UDP aggregation.
-+ Separate configuration queries from periodic control so slow requests do not interfere with the high-frequency control queue.
+1. Read only `sample_t` snapshots each cycle; do not run control calculations while holding a device lock.
+1. Use `fresh(now, max_age)` to check feedback validity strictly.
+1. If the loop falls behind, discard stale control commands instead of sending them late.
+1. Batch commands of the same type to benefit from UDP aggregation.
+1. Separate configuration queries from periodic control so slow requests do not interfere with the high-frequency control queue.
 
 A typical 500 Hz host loop can be structured as follows:
 
@@ -121,12 +108,11 @@ loop every 2 ms:
 
 In this loop, the controller reads state snapshots and submits the latest references without waiting synchronously for device responses. Stability evaluations should focus on tail latency, stale feedback, and backlogs of old packets—not just average latency.
 
-== Architecture (Object Model)
-=== Network Topology
+## Architecture (Object Model)
+### Network Topology
 The target topology has 32 motors, two MCU gateways, and four CAN buses:
 
-#mermaid[
-```mermaid
+<mermaid>
 flowchart TD
     H["Host Controller"]
 
@@ -142,8 +128,7 @@ flowchart TD
     C01 --> M01["8 Motors"]
     C10 --> M10["8 Motors"]
     C11 --> M11["8 Motors"]
-```
-]
+</mermaid>
 
 In `fleet_config`, each `channel_config` represents a UDP gateway connection, and each `motor_config` represents a logical motor. A motor configuration contains:
 
@@ -153,10 +138,9 @@ name, channel, model, can_port, can_id
 
 Topology complexity is resolved during initialization. The control loop does not depend on gateway numbers, CAN bus numbers, or CAN IDs; it holds only a `device_id` or a `motor_interface` pointer. Configuration errors surface during `init()`, avoiding runtime routing uncertainty in the periodic control path.
 
-=== Device Interface and Driver Design
+### Device Interface and Driver Design
 
-#mermaid[
-```mermaid
+<mermaid>
 flowchart LR
     U["User / Controller"]
     R["Runtime"]
@@ -172,8 +156,7 @@ flowchart LR
     U -->|Read Feedback| I
     D -->|Apply Feedback| M
     I --> M
-```
-]
+</mermaid>
 
 `runtime` handles lifecycle management, configuration validation, and command dispatch. `motor_driver` handles ENCOS CAN-over-UDP protocol encoding, transmission, reception, routing, and feedback parsing. `motor_device` owns the device-state cache. `motor_interface` is a read-only public interface that keeps higher layers away from driver internals.
 
@@ -189,7 +172,7 @@ motor_routes_[can_port][can_id] -> motor_device
 
 When a feedback frame arrives, its CAN port and CAN ID identify the device directly, without a linear scan of all motors. For a 32-motor topology, this primarily reduces receive-thread tail latency and decouples routing cost from the number of devices.
 
-=== Thread and Object Model
+### Thread and Object Model
 The real-time UDP channel uses two background threads:
 
 ```text
@@ -213,8 +196,8 @@ Device state uses one `std::mutex` to protect multiple `sample_t` fields. Readin
 
 The current implementation does not use a lock-free state cache. A per-device mutex is sufficient for the target of 32 motors and a 500 Hz host control loop.
 
-== Real-Time Optimizations
-=== Packet Aggregation and Batching
+## Real-Time Optimizations
+### Packet Aggregation and Batching
 The ENCOS gateway protocol carries CAN over UDP. A single UDP packet can contain multiple CAN frames:
 
 ```text
@@ -243,7 +226,7 @@ The batch entry point is part of the public API. After generating targets for a 
 
 Batching is best-effort: some commands in a batch may already have been encoded, queued, or sent when a later command fails, and those side effects are not rolled back. The returned `error_code` indicates only that an error occurred somewhere in the batch; it does not say whether a specific device executed or rejected its command. This semantics fits the time-sensitive nature of periodic control. The control loop needs to submit the next cycle's references on time, rather than acknowledge every historical reference frame by frame. Configuration commands that require reliable confirmation should use a separate strategy and should not consume the reliability budget of the high-frequency control queue.
 
-=== Packet Transmission Path
+### Packet Transmission Path
 The send path is:
 
 ```text
@@ -263,22 +246,20 @@ command(span<T>)
 
 The key is to change the encoding destination, not to add another abstraction. Once protocol data is encoded directly into a send slot, each pending item in the send queue needs to store only a slot index and payload length. This removes one memory copy and one temporary buffer allocation, reducing dynamic memory activity in the send path.
 
-=== Separating Control and Configuration Commands
+### Separating Control and Configuration Commands
 The current public commands fall into three categories:
 
-+ Streaming control commands: `pvt_command`, `position_command`, `velocity_command`, `torque_command`, `current_command`, and `brake_command`.
-+ Device configuration commands: `config_set_command` and `config_query_command`.
-+ Runtime commands: `net_control_command` and `discard_pending_command`.
+1. Streaming control commands: `pvt_command`, `position_command`, `velocity_command`, `torque_command`, `current_command`, and `brake_command`.
+1. Device configuration commands: `config_set_command` and `config_query_command`.
+1. Runtime commands: `net_control_command` and `discard_pending_command`.
 
 Streaming control commands are periodic. If the higher-level controller detects that a cycle is late, it should use `discard_pending_command` to discard old packets that have not yet been sent before submitting the latest controls. The library provides an interface to discard queued packets, but does not automatically determine whether a control command has expired.
 
 Control references are time-sensitive. Sending a stale position or velocity target after a brief network congestion turns communication delay into control error. The higher-level controller should therefore be able to discard old control packets according to cycle semantics.
 
-#quote(block: true)[
-Repeated motor configuration commands should be coalesced and aggregated; they may need a separate configuration packet queue.
-]
+> Repeated motor configuration commands should be coalesced and aggregated; they may need a separate configuration packet queue.
 
-=== Rate Limiting and Overload Policy
+### Rate Limiting and Overload Policy
 Channel configuration includes:
 
 ```cpp
@@ -292,14 +273,14 @@ This limiter provides backpressure protection, not precise periodic scheduling. 
 
 The overload policy is:
 
-+ If no packet-pool slots are free, `prepare_send()` returns `fleet_err::busy`.
-+ If the pending queue is full, submission fails and releases the slot.
-+ If the UDP socket is briefly busy, the TX thread retries up to three times, starting with a 100 ms backoff and increasing it exponentially.
-+ `discard_pending_sends()` discards pending packets that have not yet been sent.
+1. If no packet-pool slots are free, `prepare_send()` returns `fleet_err::busy`.
+1. If the pending queue is full, submission fails and releases the slot.
+1. If the UDP socket is briefly busy, the TX thread retries up to three times, starting with a 100 ms backoff and increasing it exponentially.
+1. `discard_pending_sends()` discards pending packets that have not yet been sent.
 
 Strict periodic control is the responsibility of the higher-level control loop. The library limits the maximum bandwidth and bounds jitter in the send path. When the controller detects a missed cycle, it should lower the rate, discard stale packets, or enter a safe state rather than relying on the channel to queue packets indefinitely.
 
-=== Packet Reception Path
+### Packet Reception Path
 The receive path is:
 
 ```text
@@ -317,7 +298,7 @@ The receive callback takes a `bytes_view` pointing to a buffer owned by the RX t
 
 Feedback routing does not scan the device list. It uses `motor_routes_[port][can_id]` to locate the target device. Frames with an unknown port, unknown CAN ID, or broadcast address do not update device state.
 
-=== Memory Pool Optimization
+### Memory Pool Optimization
 The send path uses a fixed packet pool:
 
 ```text
@@ -332,7 +313,7 @@ Fixed slots move most dynamic allocation from runtime to initialization. When th
 
 The receive path uses a fixed `std::array<uint8_t, MAX_UDP_SIZE>` on the thread stack as its receive buffer and passes a read-only view to higher layers through `bytes_view`.
 
-=== Zero-Copy Interface (TODO: merge into the send and receive sections above)
+### Zero-Copy Interface (TODO: merge into the send and receive sections above)
 The real-time channel provides two send interfaces:
 
 ```cpp
@@ -347,7 +328,7 @@ The interface keeps both paths: general callers can use `send(bytes_view)`, whil
 
 This zero-copy scope covers only the host-memory path. UDP socket transmission still goes through the operating system's network stack, so this is not end-to-end zero-copy.
 
-== Hardware Testing and System Tuning
+## Hardware Testing and System Tuning
 The following Linux recommendations are not part of the library API, but they affect real-world control performance. On heterogeneous platforms such as the RK3588, thread migration and IRQ jitter may have a greater impact than protocol encoding itself. Performance evaluations should therefore distinguish local codec tests, UDP loopback, and real gateway links.
 
 Test platform:
@@ -359,12 +340,12 @@ Test platform:
 
 The UDP-to-CAN path mainly uses `st\_gmac` to communicate with the MCU, which controls the CAN bus. The PCIe network card has higher overall throughput, but some operations such as DMA add latency, making it unsuitable for real-time control.
 
-=== Linux Real-Time Support
-The kernel already has PREEMPT\_RT enabled. We only need permission to start real-time threads, a frequency-scaling policy, and `SCHED_FIFO` configuration. The related implementation is on the separate #link("https://github.com/jay-waves/servo-fleet/tree/rt-linux")[rt-linux] branch.
+### Linux Real-Time Support
+The kernel already has PREEMPT\_RT enabled. We only need permission to start real-time threads, a frequency-scaling policy, and `SCHED_FIFO` configuration. The related implementation is on the separate [rt-linux](https://github.com/jay-waves/servo-fleet/tree/rt-linux) branch.
 
 This requires platform-specific changes to the source using Linux and pthread APIs, which obviously hurts portability. Sad\~\~
 
-=== Linux CPU Affinity
+### Linux CPU Affinity
 An ideal division of CPU responsibilities:
 
 - CPU 2: Pin the network card's (`st\_gmac`) IRQ/SoftIRQ to a small core. Avoid the default CPUs 0–1, which handle many system tasks and have significant jitter.
@@ -380,19 +361,19 @@ The UDP RX/TX threads may be numerous, but their load is not heavy. In my implem
 
 The main engineering issue is cross-core cache invalidation. Device state is currently protected by a mutex: the RX thread writes samples, and the control thread reads them. This preserves correct semantics but can cause cache-line migration. Ways to reduce this cost include:
 
-+ Split high-frequency fields by device or field group to reduce unrelated fields sharing a cache line.
-+ Have the control thread read a group of device states in batches to reduce lock acquisitions.
-+ Keep the RX thread focused on state updates; do not perform expensive computations in the callback.
-+ For fields confirmed to be high-frequency and read-only, consider evolving toward double buffering or a sequence lock.
-+ Introduce lock-free structures only when measurements show a bottleneck; the current mutex design is simpler and has clear concurrency semantics.
+1. Split high-frequency fields by device or field group to reduce unrelated fields sharing a cache line.
+1. Have the control thread read a group of device states in batches to reduce lock acquisitions.
+1. Keep the RX thread focused on state updates; do not perform expensive computations in the callback.
+1. For fields confirmed to be high-frequency and read-only, consider evolving toward double buffering or a sequence lock.
+1. Introduce lock-free structures only when measurements show a bottleneck; the current mutex design is simpler and has clear concurrency semantics.
 
 The current implementation prioritizes clear concurrency boundaries: the receive thread owns writes to device state, and the control thread reads snapshots only. Cross-core cache costs are managed by keeping lock scope small and reducing shared writes.
 
-=== CAN Protocol Throughput Tests
+### CAN Protocol Throughput Tests
 The repository contains two related tests:
 
-+ Local codec latency test: encode and decode 20,000 full CAN packets of `MAX_FRAMES_PER_PACKET` frames. The test requires mean and p99 encode/decode latency to stay below 100 µs and at least 10,000 local round trips per second.
-+ Backpressure test: submit 24 UDP packets of 128 bytes at once, with a target bandwidth of 102.4 kbps. The test requires actual bandwidth to be 80–115% of the target, an average packet interval of 8–12 ms after rate limiting, a p99 interval no greater than 50 ms, and maximum queueing latency between 120 and 500 ms.
+1. Local codec latency test: encode and decode 20,000 full CAN packets of `MAX_FRAMES_PER_PACKET` frames. The test requires mean and p99 encode/decode latency to stay below 100 µs and at least 10,000 local round trips per second.
+1. Backpressure test: submit 24 UDP packets of 128 bytes at once, with a target bandwidth of 102.4 kbps. The test requires actual bandwidth to be 80–115% of the target, an average packet interval of 8–12 ms after rate limiting, a p99 interval no greater than 50 ms, and maximum queueing latency between 120 and 500 ms.
 
 The engineering estimate in the README is about 1.46 Mbps when one UDP packet carries 32 CAN frames at 400 Hz. A system with around 30 motors therefore has almost no headroom at a control bandwidth of 1.5 Mbps.
 

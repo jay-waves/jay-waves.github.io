@@ -1,27 +1,20 @@
-#import "@local/ypst-template:0.1.0" as theme
-
-#import theme: template, sidenote, theorem, sidenote
-
-#show: template
-
-= My Ultimate Setup for Network Proxies in Mainland China
-== TL;DR
+# My Ultimate Setup for Network Proxies in Mainland China
+## TL;DR
 This article explains how I configure and use the standalone Mihomo core in a mainland China network
 environment.
 
-#strong[This article is for technical research and discussion of compliance only. It is not operational or legal advice. Readers should make sure their actions comply with local laws, regulations, and service terms. This article does not encourage illegal activity, violations, or infringement of third-party rights.]
+**This article is for technical research and discussion of compliance only. It is not operational or legal advice. Readers should make sure their actions comply with local laws, regulations, and service terms. This article does not encourage illegal activity, violations, or infringement of third-party rights.**
 
-== What Is a Network Proxy?
-A #emph[network proxy] is a forwarding mechanism: a user (the client) sends network requests to a proxy server, which accesses the target website and returns the result. A proxy changes the network egress and can conceal some aspects of network activity to reach resources that are restricted or not directly accessible. Proxies can also isolate networks and enforce access control, though that is outside this article's scope.
+## What Is a Network Proxy?
+A *network proxy* is a forwarding mechanism: a user (the client) sends network requests to a proxy server, which accesses the target website and returns the result. A proxy changes the network egress and can conceal some aspects of network activity to reach resources that are restricted or not directly accessible. Proxies can also isolate networks and enforce access control, though that is outside this article's scope.
 
 Clash is a client-side proxying tool that forwards user traffic through proxy nodes and provides features such as routing and filtering. Clash does not provide proxy servers itself; it must be used with servers from an external provider, often called a “proxy service.” Providers operate the servers and sell access, sometimes charging by traffic. From the user’s perspective, each server is an IP address (a “node”); users configure the address and authentication details in Clash to route traffic through it.
 
 This article focuses on configuring Clash manually. Clash is a command-line tool, often called a “core,” controlled through a `config.yaml` file. This takes some effort, so GUI apps such as Clash for Windows and Clash Verge package and simplify these features. I will explain why I stopped using a GUI app and began configuring and running the core directly.
 
-In mainland China, network proxies need #emph[encrypted transport protocols] to conceal traffic behavior; otherwise, various firewall systems may identify and block them. Although TLS already provides encryption at the application layer, we may also want to protect routing information and behavior at lower layers, such as the transport and network layers. This is why proxy protocols such as Shadowsocks, VMess, and AnyTLS exist.
+In mainland China, network proxies need *encrypted transport protocols* to conceal traffic behavior; otherwise, various firewall systems may identify and block them. Although TLS already provides encryption at the application layer, we may also want to protect routing information and behavior at lower layers, such as the transport and network layers. This is why proxy protocols such as Shadowsocks, VMess, and AnyTLS exist.
 
-#mermaid[
-```mermaid
+<mermaid>
 flowchart TB
   subgraph PC[PC]
     direction TB
@@ -32,17 +25,16 @@ flowchart TB
   Client -->|Shadowsocks / VMess / AnyTLS| Server[Remote Proxy Server]
   Server -->|HTTPS / Other Traffic| Websites[Websites outside GFW]
   Websites --> Sources[Apple, Google, GitHub, etc.]
-```
-]
+</mermaid>
 
 
-== Common Options
+## Common Options
 Ready-to-use proxy clients:
 
 - Shadowrocket: sufficient for phone use.
 - Clash for Windows: discontinued.
 - Clash Verge: discontinued.
-- Clash Verge Rev: #strong[currently a popular option].
+- Clash Verge Rev: **currently a popular option**.
 - v2rayN: also widely used, though its UI and configuration model feel dated.
 
 Proxy clients wrap proxy cores. Common cores include:
@@ -50,7 +42,7 @@ Proxy clients wrap proxy cores. Common cores include:
 - xray
 - sing-box
 - Clash: discontinued.
-- Mihomo: Clash's successor and #strong[a popular choice today].
+- Mihomo: Clash's successor and **a popular choice today**.
 
 Common proxy protocols:
 
@@ -59,7 +51,7 @@ Common proxy protocols:
 - Shadowsocks (ss): an older protocol that is easier to identify.
 - Hysteria2: a proxy protocol based on QUIC.
 
-== Pros and Cons of Running the Mihomo Core Directly
+## Pros and Cons of Running the Mihomo Core Directly
 I previously used Clash Verge Rev to package and manage the Mihomo core, but ran into a few problems:
 
 - The GUI was heavy and ran continuously in a WebView runtime.
@@ -68,24 +60,24 @@ I previously used Clash Verge Rev to package and manage the Mihomo core, but ran
 
 Advantages of running the Mihomo core directly:
 
-+ Only one executable runs in the background, keeping it lightweight. It can be managed through a web panel or configuration files.
-+ It can run as a startup service on both Windows and Linux.
-+ Rules are easy to manage by editing the Mihomo configuration file directly.
-+ When configured on a server or home gateway, it can serve as a proxy for other machines on the local network.
+1. Only one executable runs in the background, keeping it lightweight. It can be managed through a web panel or configuration files.
+1. It can run as a startup service on both Windows and Linux.
+1. Rules are easy to manage by editing the Mihomo configuration file directly.
+1. When configured on a server or home gateway, it can serve as a proxy for other machines on the local network.
 
 Disadvantages of running the core directly:
 
-+ The learning and configuration costs are higher. It is not ready to use out of the box, and documentation is scattered. An AI assistant may help.
-+ Subscription URLs cannot be parsed directly; they need to be converted with a tool such as #link("https://sub-store.vercel.app/subs")[Sub-Store]. This is inconvenient, but a workaround appears below.
+1. The learning and configuration costs are higher. It is not ready to use out of the box, and documentation is scattered. An AI assistant may help.
+1. Subscription URLs cannot be parsed directly; they need to be converted with a tool such as [Sub-Store](https://sub-store.vercel.app/subs). This is inconvenient, but a workaround appears below.
 
-== Download and Installation
-- Download the #link("https://github.com/MetaCubeX/mihomo/releases")[`mihomo` core] for your operating system.
-- Download the #link("https://github.com/MetaCubeX/metacubexd")[MetaCubeX dashboard], or use the #link("https://metacubex.github.io/metacubexd/")[web app] directly.
+## Download and Installation
+- Download the [`mihomo` core](https://github.com/MetaCubeX/mihomo/releases) for your operating system.
+- Download the [MetaCubeX dashboard](https://github.com/MetaCubeX/metacubexd), or use the [web app](https://metacubex.github.io/metacubexd/) directly.
 - Obtain a subscription URL from a proxy provider to get usable proxy nodes.
 - Create a custom `config.yaml` using the instructions in this article.
 - Configure `mihomo` to start automatically using the method for your operating system, such as systemd on Linux or WinSW on Windows.
 
-== Configure Mihomo DNS
+## Configure Mihomo DNS
 I recommend configuring the local operating system's DNS server as `0.0.0.0:53` and having Mihomo provide DNS proxying on that address. This lets Mihomo know the relationship between IP addresses and domain names in advance, which helps it apply routing rules. Otherwise, an app may request only an IP address, forcing Mihomo to make another DNS query to map it to a domain.
 
 Mihomo DNS has two enhanced modes: `redir-host` and `fake-ip`. Different domains may sometimes share the same CDN IP, which can cause routing rules to match incorrectly. Mihomo's `fake-ip` mode addresses this issue. It also lets an app receive an immediate response to its DNS request without waiting for the upstream DNS lookup; Mihomo handles the subsequent traffic.
@@ -108,12 +100,12 @@ dns:
     "*.buaa.edu.cn": 202.112.128.51
 ```
 
-== Configure Proxy Sources in Mihomo
+## Configure Proxy Sources in Mihomo
 
-=== Configure a Mihomo Proxy Provider
+### Configure a Mihomo Proxy Provider
 
 Mihomo core can directly reads a list of proxies (in yaml) or the subscription URL provided by
-a service. No converter #footnote[like #link("https://sub-store.vercel.app/subs")[Sub-Store] or #link("https://github.com/MetaCubeX/subconverter")[subconverter]] is needed to turn the URL into a YAML list of nodes in most cases.
+a service. No converter #footnote[like [Sub-Store](https://sub-store.vercel.app/subs) or [subconverter](https://github.com/MetaCubeX/subconverter)] is needed to turn the URL into a YAML list of nodes in most cases.
 
 Import the subscription URL into the Mihomo core as a `proxy-provider`. 
 The configuration below requests an update from subscription service every day and checks the resulting 
@@ -142,7 +134,7 @@ URLs that can be used for node health checks:
 - np.cloudflare.com
 - openai/models/v1
 
-== Configure Mihomo Proxy Groups
+## Configure Mihomo Proxy Groups
 Proxy groups select the best available node to use for outbound traffic. The main types are:
 
 - `url-test`: automatically test and select a node.
@@ -179,9 +171,9 @@ proxy-groups:
       - TEACAT
 ```
 
-I recommend testing nodes in `proxy-providers`. The Mihomo documentation makes clear that #strong[`url-test` in `proxy-groups` does not test nodes imported through `use: proxy-providers`.] A `proxy-groups` `url-test` should only use the latency results from the provider's health check to select the best node.
+I recommend testing nodes in `proxy-providers`. The Mihomo documentation makes clear that **`url-test` in `proxy-groups` does not test nodes imported through `use: proxy-providers`.** A `proxy-groups` `url-test` should only use the latency results from the provider's health check to select the best node.
 
-== Configure Mihomo Routing Rules
+## Configure Mihomo Routing Rules
 You may want to use different routing policies for different destinations. For example:
 
 - Internal institutional domains such as `xxx.edu.cn` should connect directly, without a proxy.
@@ -192,27 +184,20 @@ You may want to use different routing policies for different destinations. For e
 
 Mihomo provides the following routing rule types for these needs:
 
-#figure(
-  align(center)[#table(
-    columns: 3,
-    align: (auto, auto, auto),
-    table.header([Rule Type], [Description], [Example]),
-    table.hline(),
-    [`GEOIP`], [Match the country or region associated with the destination IP], [`GEOIP,CN,DIRECT`],
-    [`GEOSITE`], [Match a Geosite domain category], [`GEOSITE,youtube,PROXY`],
-    [`DOMAIN-SUFFIX`], [Match a domain and all its subdomains], [`DOMAIN-SUFFIX,google.com,PROXY`],
-    [`DOMAIN-KEYWORD`], [Match domains containing a keyword], [`DOMAIN-KEYWORD,google,PROXY`],
-    [`RULE-SET`], [Use a rule set provided by `rule-providers`], [`RULE-SET,direct,DIRECT`],
-    [`IN-PORT`], [Match a Mihomo inbound port or port range], [`IN-PORT,7890,PROXY`],
-    [`IN-TYPE`], [Match the Mihomo inbound type], [`IN-TYPE,SOCKS/HTTP,PROXY`],
-    [`PROCESS-NAME`], [Match a process name exactly], [`PROCESS-NAME,chrome.exe,PROXY`],
-    [`PROCESS-NAME-REGEX`], [Match a process name with a regular expression], [`PROCESS-NAME-REGEX,(?i)Telegram,PROXY`],
-    [`IP-CIDR`], [Match an IPv4 or IPv6 CIDR range], [`IP-CIDR,192.168.0.0/16,DIRECT,no-resolve`],
-    [`IP-SUFFIX`], [Match a specified IP address suffix range], [`IP-SUFFIX,8.8.8.8/24,PROXY`],
-    [`MATCH`], [Match all remaining requests unconditionally, usually as the final fallback], [`MATCH,PROXY`],
-  )],
-  kind: table,
-)
+| Rule Type | Description | Example |
+| --- | --- | --- |
+| `GEOIP` | Match the country or region associated with the destination IP | `GEOIP,CN,DIRECT` |
+| `GEOSITE` | Match a Geosite domain category | `GEOSITE,youtube,PROXY` |
+| `DOMAIN-SUFFIX` | Match a domain and all its subdomains | `DOMAIN-SUFFIX,google.com,PROXY` |
+| `DOMAIN-KEYWORD` | Match domains containing a keyword | `DOMAIN-KEYWORD,google,PROXY` |
+| `RULE-SET` | Use a rule set provided by `rule-providers` | `RULE-SET,direct,DIRECT` |
+| `IN-PORT` | Match a Mihomo inbound port or port range | `IN-PORT,7890,PROXY` |
+| `IN-TYPE` | Match the Mihomo inbound type | `IN-TYPE,SOCKS/HTTP,PROXY` |
+| `PROCESS-NAME` | Match a process name exactly | `PROCESS-NAME,chrome.exe,PROXY` |
+| `PROCESS-NAME-REGEX` | Match a process name with a regular expression | `PROCESS-NAME-REGEX,(?i)Telegram,PROXY` |
+| `IP-CIDR` | Match an IPv4 or IPv6 CIDR range | `IP-CIDR,192.168.0.0/16,DIRECT,no-resolve` |
+| `IP-SUFFIX` | Match a specified IP address suffix range | `IP-SUFFIX,8.8.8.8/24,PROXY` |
+| `MATCH` | Match all remaining requests unconditionally, usually as the final fallback | `MATCH,PROXY` |
 
 The routing rule format is `rule-type,domain,proxy-group`. It sends all traffic matching the specified scope and rule type through the selected proxy group. Rules are evaluated from top to bottom.
 
@@ -249,16 +234,13 @@ rules: # Format: rule type, scope, proxy group.
   - MATCH,GLOBAL
 ```
 
-== Overview
+## Overview
 
-#figure(
-  image("./mihomo-dashboard.webp", width: 80%),
-)
+![](./mihomo-dashboard.webp)
 
-=== Architecture Diagram
+### Architecture Diagram
 
-#mermaid[
-```mermaid
+<mermaid>
 flowchart TB
   subgraph Provisioning[Proxy Provisioning]
     Providers[Subscription Servers]
@@ -297,10 +279,9 @@ flowchart TB
   end
   RuleProvider -.->|third-party rules| Rules
   Nodes -.->|Available nodes| Groups
-```
-]
+</mermaid>
 
-=== Example: Create a Dedicated Proxy Route for AI Websites
+### Example: Create a Dedicated Proxy Route for AI Websites
 Suppose we have a node file at `./proxies/ai.yaml`. Import it into Mihomo, then filter out nodes in regions such as Hong Kong and Macao that are unreachable or unsuitable. Test each node against OpenAI's status endpoint and select a good one for accessing ChatGPT in a browser.
 
 This helps avoid being blocked by AI services such as ChatGPT because of poor node quality.
@@ -344,13 +325,13 @@ rules:
   - RULE-SET,openai,AI
 ```
 
-== Other Configuration
-=== Run as a Startup Service
+## Other Configuration
+### Run as a Startup Service
 On Windows, I recommend using WinSW to wrap `Mihomo.exe` as a service that starts automatically at boot.
 
-+ Rename #link("https://github.com/winsw/winsw")[WinSW.exe] to `mihomo-sc.exe`.
-+ Save the following configuration as `mihomo-sc.xml`.
-+ Install and start the service as an administrator: `mihomo-sc.exe install && mihomo-sc.exe start`.
+1. Rename [WinSW.exe](https://github.com/winsw/winsw) to `mihomo-sc.exe`.
+1. Save the following configuration as `mihomo-sc.xml`.
+1. Install and start the service as an administrator: `mihomo-sc.exe install && mihomo-sc.exe start`.
 
 This example assumes the `mihomo.exe` core and its `config.yaml` are both in `D:\bin\mihomo`, so that path is used as the working directory. In a typical Windows setup, however, `mihomo.exe` should be placed in a directory on `PATH`, while `%LOCALAPPDATA%/mihomo` should be used as the working directory for runtime data.
 
@@ -374,18 +355,18 @@ This example assumes the `mihomo.exe` core and its `config.yaml` are both in `D:
 
 Note that WinSW registers services under the LocalSystem account by default, not the current user.
 
-=== Start with a Startup Script
+### Start with a Startup Script
 If wrapping and managing a service with WinSW feels too complicated, use the Windows Startup folder instead:
 
-+ Press Win + R and enter `shell:startup`.
-+ Place the following VBScript in that folder.
+1. Press Win + R and enter `shell:startup`.
+1. Place the following VBScript in that folder.
 
 ```vbs
 Set shell = CreateObject("WScript.Shell")
   shell.Run """D:\bin\mihomo.exe"" -d ""C:\Users\jay-waves\AppData\Local\mihomo""", 0, False
 ```
 
-=== Set Up a Shared Proxy for the Local Network
+### Set Up a Shared Proxy for the Local Network
 If a local network has many servers and devices, configuring a Mihomo service on each one is cumbersome. Instead, run the Mihomo core on one machine as a proxy, then route traffic from the other machines through it over the local network.
 
 The Mihomo configuration is simple:
@@ -396,7 +377,7 @@ mixed-port: 7890
 bind-address: "*"
 ```
 
-Be careful about security. #strong[Binding to all addresses allows every machine on the local network to use yours as a proxy.] To limit access:
+Be careful about security. **Binding to all addresses allows every machine on the local network to use yours as a proxy.** To limit access:
 
 - Configure inbound and outbound firewall rules to allow inbound access to this port only from approved local addresses.
 - Require a username and password (as below), then connect using `http://you:passwd@192.168.xx.xxx:7890`.
@@ -406,8 +387,8 @@ authentication:
   - "you:passwd"
 ```
 
-=== Configure the Local Dashboard
-I recommend Mihomo's official #link("https://github.com/metacubex/metacubexd")[MetaCubeXD] dashboard, a frontend-only web app. It does not need to remain running in the background; the Mihomo core listens on the configured port and serves it when needed. The port can be exposed to other devices, but take care to secure it.
+### Configure the Local Dashboard
+I recommend Mihomo's official [MetaCubeXD](https://github.com/metacubex/metacubexd) dashboard, a frontend-only web app. It does not need to remain running in the background; the Mihomo core listens on the configured port and serves it when needed. The port can be exposed to other devices, but take care to secure it.
 
 Extract the packaged MetaCubeXD files to a directory such as `E:/metacubexd-ui`. Expose the dashboard on port `9090`, then open `http://127.0.0.1:9090` in a local browser.
 
@@ -416,18 +397,18 @@ external-controller: 127.0.0.1:9090
 external-ui:  "E:/metacubexd-ui"
 ```
 
-=== Tuning (TODO)
-TUN mode operates at the #link("https://github.com/jay-waves/til/network-l3/IPv4.md")[network layer], handling IP and higher-layer protocols.
+### Tuning (TODO)
+TUN mode operates at the [network layer](https://github.com/jay-waves/til/network-l3/IPv4.md), handling IP and higher-layer protocols.
 
-TAP mode operates at the #link("https://github.com/jay-waves/til/data-link-l2.md")[data-link layer], handling Ethernet frames and emulating a physical network adapter, for example for virtual-machine networking and bridging.
+TAP mode operates at the [data-link layer](https://github.com/jay-waves/til/data-link-l2.md), handling Ethernet frames and emulating a physical network adapter, for example for virtual-machine networking and bridging.
 
 TUN mode creates a virtual network adapter (such as `utun0`) and intercepts and redirects system traffic at the network layer.
 
 Some important characteristics:
 
-+ All traffic (TCP, UDP, ICMP, and DNS) is intercepted and processed by the proxy's routing rules.
-+ Some apps, such as system updates and background services, ignore the system proxy. TUN can take over this traffic, providing more precise control.
-+ #strong[TUN mode may override hosts-file behavior and firewall rules because it takes control of traffic at the network layer.]
+1. All traffic (TCP, UDP, ICMP, and DNS) is intercepted and processed by the proxy's routing rules.
+1. Some apps, such as system updates and background services, ignore the system proxy. TUN can take over this traffic, providing more precise control.
+1. **TUN mode may override hosts-file behavior and firewall rules because it takes control of traffic at the network layer.**
 
 ```yaml
 tun:
@@ -444,13 +425,13 @@ tcp-concurrent: false # Resolve multiple IP addresses and try them in parallel.
 keep-alive-interval: 15
 ```
 
-== Troubleshooting
-=== DNS over HTTPS
+## Troubleshooting
+### DNS over HTTPS
 Do not configure Mihomo DNS to rely on a `DoH` service alone. For example, accessing `https://dns.google.com/dns-query` first requires a DNS lookup. If that lookup fails because the network is unreachable, DNS resolution for all network access may fail.
 
 At least one fallback UDP DNS server is needed. In my configuration, however, this did not work very reliably.
 
-=== UWP Apps
+### UWP Apps
 UWP apps include Microsoft Store and apps installed through it, such as Apple Music and Microsoft Photos. They run in a sandbox and cannot access the local loopback interface by default, which prevents them from using the Mihomo proxy. Grant the required permission as follows:
 
 ```powershell
@@ -459,12 +440,12 @@ sudo checknetisolation loopbackexempt -s
 CheckNetIsolation LoopbackExempt -a -n="AppleInc.AppleMusicWin_nzyj5cx40ttqa"
 ```
 
-=== Considerations for Proxy Use at Work
+### Considerations for Proxy Use at Work
 Corporate firewalls may collect statistics on DNS and IP traffic to monitor employees' network activity.
 
 Some companies install an enterprise root CA on employee computers. This allows the company gateway to issue certificates trusted by those devices and perform a man-in-the-middle (MITM) inspection. The company can decrypt and inspect employees' HTTPS traffic before forwarding it to external sites.
 
 When browsing on a company computer, check the issuer of the site's certificate to see whether it is a recognized certificate authority or a company-managed CA.
 
-=== Providers Disappearing
-#strong[Proxy providers have been disappearing frequently lately, so avoid long-term subscriptions. See the #link("https://github.com/limbopro/Paolujichang/issues")[provider shutdown tracker] for details.]
+### Providers Disappearing
+**Proxy providers have been disappearing frequently lately, so avoid long-term subscriptions. See the [provider shutdown tracker](https://github.com/limbopro/Paolujichang/issues) for details.**
